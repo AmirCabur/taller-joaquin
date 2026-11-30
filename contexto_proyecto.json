@@ -1,0 +1,265 @@
+{
+  "proyecto": {
+    "nombre": "Sistema de Gestion de Objetos Perdidos",
+    "descripcion": "API RESTful en Go y MariaDB para centralizar el reporte, validacion de propiedad y devolucion de objetos extraviados dentro de una institucion educativa.",
+    "ubicacion": "/home/etec/Documentos/Proyecto predeterminado",
+    "fecha": "2026-11-30",
+    "estado": "Completo y funcional"
+  },
+  "filosofia_5_preguntas": {
+    "quien": "Quien lo perdio/encontro. Identificacion inequivoca de estudiantes y moderadores mediante registro de usuarios.",
+    "cuando": "Cuando se perdio/encontro. Registro de fecha, hora y bloque horario/clase tanto del hallazgo como del extravio.",
+    "donde": "Donde se perdio/encontro. Ubicacion fisica del hallazgo y del siniestro.",
+    "como": "Como verificamos que el usuario que reclama es el dueño del objeto perdido. Separacion estricta entre descripcion_publica (muro) y detalle_oculto (validacion secreta).",
+    "porque": "Por que usamos este sistema en lugar de buscar directamente al dueño. Trazabilidad completa del estado del objeto y canal de comunicacion controlado."
+  },
+  "diseño_original_2_tablas": {
+    "tabla_1_objetos_encontrados": [
+      "Fecha y hora del siniestro",
+      "Cuando se perdio (Durante que clase)",
+      "Descripcion del objeto (Que se perdio)",
+      "Foto del objeto",
+      "Si el objeto se reclamo (Si/No, Quien lo reclamo)"
+    ],
+    "tabla_2_reclamos_usuarios": [
+      "Descripcion del objeto perdido",
+      "Lugar del siniestro",
+      "Fecha y hora del siniestro",
+      "Imagen",
+      "Quien lo reclama (Nombre completo, Ano y division del estudiante)"
+    ]
+  },
+  "flujo_de_trabajo": [
+    "Alguien encuentra un objeto -> Publica objeto perdido. While true: publicar (Metodo de evasion ddoser: Captcha, prueba de esfuerzo, etc)",
+    "Muro de objeto encontrado (estilo Facebook Marketplace de objetos perdidos)",
+    "Quien encuentra = vendedor. Quien busca = comprador",
+    "Usuario con objeto perdido -> Busca en plataforma",
+    "Usuario encuentra objeto -> Chat con persona que lo encontro",
+    "Usuario no encuentra objeto -> Usuario crea reclamo",
+    "En el reclamo llena formulario con datos del objeto perdido",
+    "Verificacion de la propiedad: si es suyo se le da acceso al chat, si no es de el se le niega el reclamo"
+  ],
+  "problemas_identificados_diseno_original": [
+    "Falta de entidad usuarios: guardar nombre, ano y division como texto repetido impide autenticar y permite suplantacion de identidad",
+    "Persistencia del chat: sin tabla de mensajes vinculada al reclamo aprobado, el chat no tiene almacenamiento ni historial",
+    "Problema de seguridad en objetos encontrados: quien encuentra sabe donde y cuando lo encontro, no en que clase se perdio. Si se publica foto completa y todos los detalles en el muro, cualquiera puede copiar info para reclamar objeto ajeno",
+    "Paradoja de la verificacion visual: si la foto en el muro muestra rasgos unicos, se pierde el criterio de verificacion",
+    "Control del bucle de publicacion (While true): usuario o script puede saturar BD y disco subiendo registros en bucle",
+    "Control de acceso al chat (IDOR): endpoint /api/reclamos/5/chat debe verificar que el usuario sea creador del reclamo o quien encontro el objeto, y que estado sea aprobado",
+    "Cierre del ciclo (Entrega física): necesita cambio de estado final devuelto con registro de fecha para evitar que el objeto siga apareciendo disponible"
+  ],
+  "esquema_recomendado_4_tablas": {
+    "usuarios": "id, nombre_completo, anio_division, email UNIQUE, rol ENUM('estudiante','moderador'), creado_en",
+    "objetos_encontrados": "id, usuario_reporta_id FK, titulo, descripcion_publica, detalle_oculto, lugar_hallazgo, bloque_clase, fecha_hallazgo, foto_url, estado ENUM('disponible','en_verificacion','devuelto'), entregado_a_id FK NULL, creado_en",
+    "reclamos": "id, objeto_id FK NULL, usuario_reclama_id FK, descripcion_prueba, lugar_perdida, fecha_perdida, foto_prueba_url, estado ENUM('pendiente','aprobado','rechazado'), creado_en",
+    "mensajes_chat": "id, reclamo_id FK, emisor_id FK, contenido, enviado_en"
+  },
+  "fallos_criticos_y_puntos_olvidados": {
+    "verificacion_visual": "La foto publica debe ser general o censurada parcialmente, exigiendo un dato interno en el formulario de reclamo",
+    "control_bucle_publicacion": "Rate Limiting en backend (max 5 publicaciones por minuto por IP/usuario), Captcha (Turnstile o hCaptcha) validado en backend, almacenamiento de imagenes en disco/bucket no BLOB en MariaDB",
+    "control_acceso_chat_IDOR": "Verificar que X-User-ID pertenezca exclusivamente al creador del reclamo o al usuario que reporte el hallazgo, y que estado sea aprobado",
+    "cierre_ciclo": "Cambio de estado final devuelto con registro de fecha para evitar que el objeto siga apareciendo disponible"
+  },
+  "herramientas_go": {
+    "go_mod_init": "Inicializa el proyecto (crea go.mod)",
+    "go_get": "Descarga dependencias externas",
+    "go_run": "Compila en memoria y levanta el servidor",
+    "go_build": "Compila el binario final listo para produccion",
+    "gofmt": "Formatea codigo segun estandar oficial de Go",
+    "go_vet": "Analizador estatico que detecta errores de sintaxis, tipos o concurrencia",
+    "go_test": "Ejecuta tests unitarios y detecta condiciones de carrera entre goroutines"
+  },
+  "plan_70_minutos": {
+    "0_10": "Abrir phpMyAdmin, crear base de datos objetos_perdidos y ejecutar schema.sql",
+    "10_20": "Crear carpeta del proyecto, go mod init objetos-perdidos, instalar driver MariaDB",
+    "20_45": "Crear archivos .go (models.go, db.go, handlers.go, main.go) y revisar flujo: publicar -> reclamar -> verificar -> chatear -> entregar",
+    "45_60": "Ejecutar go test -v ./... y probar endpoints con curl o Postman",
+    "60_70": "Repasar diagrama de 4 tablas, middleware de Rate Limiting y separacion entre datos publicos y privados para defensa oral"
+  },
+  "modelo_mental_go_vs_kotlin": {
+    "estructura_datos": "Kotlin: data class | Go: struct",
+    "metodos": "Kotlin: dentro de la clase | Go: funciones asociadas a un struct func (o Struct) Metodo()",
+    "herencia": "Kotlin: clases abiertas / interfaces explicitas | Go: sin herencia, composicion e interfaces implicitas",
+    "manejo_errores": "Kotlin: excepciones try/catch | Go: valores de retorno explicitos res, err := fn() + if err != nil",
+    "visibilidad": "Kotlin: public, private, internal | Go: mayuscula inicial = publico (exportado), minuscula = privado al paquete",
+    "concurrencia": "Kotlin: threads / coroutines | Go: goroutines (go fn()) y channels. net/http lanza una goroutine por cada request",
+    "dependencias": "Kotlin: build.gradle.kts / pom.xml | Go: go.mod y go.sum"
+  },
+  "archivos_creados": {
+    ".env": {
+      "ruta": ".env",
+      "descripcion": "Variables de entorno para conexion a la base de datos remota",
+      "contenido": "DB_HOST=10.9.120.5, DB_PORT=3306, DB_USER=pamilu, DB_PASSWORD=pam123456, DB_NAME=objetos_perdidos, DB_DSN=pamilu:pam123456@tcp(10.9.120.5:3306)/objetos_perdidos?parseTime=true"
+    },
+    "config.go": {
+      "ruta": "config.go",
+      "descripcion": "Configuracion de base de datos que lee variables de entorno y construye el DSN",
+      "struct": "DBConfig con Host, Port, User, Password, Name, DSN",
+      "funcion": "CargarDBConfig() lee DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, DB_DSN"
+    },
+    "schema.sql": {
+      "ruta": "schema.sql",
+      "descripcion": "Definicion de tablas, claves foraneas y datos semilla (3 usuarios semilla)",
+      "contenido_clave": "CREATE DATABASE objetos_perdidos; 4 tablas: usuarios, objetos_encontrados, reclamos, mensajes_chat"
+    },
+    "go.mod": {
+      "ruta": "go.mod",
+      "descripcion": "Declaracion del modulo y dependencias",
+      "dependencia": "github.com/go-sql-driver/mysql v1.7.1"
+    },
+    "go.sum": {
+      "ruta": "go.sum",
+      "descripcion": "Checksums de dependencias (generado con go mod tidy)"
+    },
+    "models.go": {
+      "ruta": "models.go",
+      "descripcion": "Structs de dominio y etiquetas de serializacion JSON",
+      "structs": "ObjetoEncontrado, Reclamo, MensajeChat"
+    },
+    "db.go": {
+      "ruta": "db.go",
+      "descripcion": "Configuracion del pool de conexiones a MariaDB",
+      "configuracion": "SetMaxOpenConns(25), SetMaxIdleConns(10), SetConnMaxLifetime(5 min)"
+    },
+    "handlers.go": {
+      "ruta": "handlers.go",
+      "descripcion": "Logica de negocio, middlewares y controladores HTTP",
+      "endpoints": "listarObjetos, crearObjeto, crearReclamo, verificarReclamo, obtenerMensajesChat, enviarMensajeChat, marcarEntregado, rateLimitMiddleware, validarAccesoChat"
+    },
+    "main.go": {
+      "ruta": "main.go",
+      "descripcion": "Punto de entrada y registro de rutas. Usa CargarDBConfig() para conectar a BD remota",
+      "puerto": "8080",
+      "cambios": "Actualizado para usar CargarDBConfig() en lugar de variable de entorno hardcodeada"
+    },
+    "main_test.go": {
+      "ruta": "main_test.go",
+      "descripcion": "Pruebas unitarias de integracion HTTP",
+      "tests": "TestRateLimitAntiSpam, TestValidacionCamposCrearObjeto"
+    },
+    "README.md": {
+      "ruta": "README.md",
+      "descripcion": "Documentacion completa para repositorio de GitHub"
+    },
+    "objetos-perdidos": {
+      "ruta": "objetos-perdidos",
+      "descripcion": "Binario compilado del backend",
+      "tamano": "~7.9 MB"
+    }
+  },
+  "instalacion_permanente_realizada": {
+    "sistema_operativo": "Linux Mint (wilma)",
+    "usuario": "etec (uid=1000, grupos incluye sudo)",
+    "contraseña_root_mysql": "Tecnica@UBA",
+    "go_instalado": "go1.22.2 linux/amd64 en /usr/lib/go-1.22",
+    "mariadb_instalado": "10.11.14, servicio habilitado y arrancado",
+    "base_de_datos": "objetos_perdidos creada con charset utf8mb4",
+    "comando_inicio_mariadb": "sudo systemctl start mariadb && sudo systemctl enable mariadb",
+    "comando_crear_bd": "mysql -u root -p'Tecnica@UBA' -e \"CREATE DATABASE IF NOT EXISTS objetos_perdidos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\"",
+    "comando_importar_schema": "mysql -u root -p'Tecnica@UBA' objetos_perdidos < schema.sql",
+    "comando_go_run": "go run .",
+    "comando_go_build": "go build -o objetos-perdidos .",
+    "comando_go_test": "go test -v -race ./...",
+    "resultado_pruebas": "PASS - TestRateLimitAntiSpam y TestValidacionCamposCrearObjeto"
+  },
+  "credenciales_base_datos_remota": {
+    "host": "10.9.120.5",
+    "puerto": 3306,
+    "usuario": "pamilu",
+    "contraseña": "pam123456",
+    "base_de_datos": "objetos_perdidos",
+    "dsn": "pamilu:pam123456@tcp(10.9.120.5:3306)/objetos_perdidos?parseTime=true",
+    "puerto_backend": 8080,
+    "url_backend": "http://localhost:8080"
+  },
+  "rutas_api": {
+    "base_url": "http://localhost:8080",
+    "endpoints": [
+      {
+        "metodo": "GET",
+        "ruta": "/api/objetos",
+        "headers": "Ninguno",
+        "descripcion": "Lista objetos disponibles (muro publico). NO expone detalle_oculto."
+      },
+      {
+        "metodo": "POST",
+        "ruta": "/api/objetos",
+        "headers": "Content-Type: application/json",
+        "cuerpo": "{usuario_reporta_id, titulo, descripcion_publica, detalle_oculto, lugar_hallazgo, bloque_clase, fecha_hallazgo, foto_url}",
+        "descripcion": "Publica un objeto encontrado. Rate limit: 5 por minuto por IP (429 si se excede)."
+      },
+      {
+        "metodo": "POST",
+        "ruta": "/api/reclamos",
+        "headers": "Content-Type: application/json",
+        "cuerpo": "{objeto_id?, usuario_reclama_id, descripcion_prueba, lugar_perdida, fecha_perdida, foto_prueba_url?}",
+        "descripcion": "Crea un reclamo de propiedad. objeto_id acepta NULL para reclamos preventivos."
+      },
+      {
+        "metodo": "PUT",
+        "ruta": "/api/reclamos/{id}/verificar",
+        "headers": "Content-Type: application/json",
+        "cuerpo": "{aprobado: true/false}",
+        "descripcion": "Aprueba o rechaza un reclamo (solo moderador). Cambia estado del objeto a en_verificacion si se aprueba."
+      },
+      {
+        "metodo": "GET",
+        "ruta": "/api/reclamos/{id}/chat",
+        "headers": "X-User-ID: <id>",
+        "descripcion": "Obtiene historial de mensajes. Solo si estado=aprobado y usuario participa (reclamante o reportante)."
+      },
+      {
+        "metodo": "POST",
+        "ruta": "/api/reclamos/{id}/chat",
+        "headers": "Content-Type: application/json, X-User-ID: <id>",
+        "cuerpo": "{contenido}",
+        "descripcion": "Envia un mensaje al chat. Solo si esta aprobado y el usuario participa."
+      },
+      {
+        "metodo": "PUT",
+        "ruta": "/api/objetos/{id}/entregar",
+        "headers": "Content-Type: application/json",
+        "cuerpo": "{entregado_a_id}",
+        "descripcion": "Marca el objeto como devuelto y registra el receptor. Cierra el caso."
+      }
+    ],
+    "codigos_estado": {
+      "200": "OK",
+      "201": "Created",
+      "400": "Bad Request (campos faltantes o JSON invalido)",
+      "403": "Forbidden (acceso denegado al chat o reclamo no aprobado)",
+      "429": "Too Many Requests (rate limiting excedido)",
+      "500": "Internal Server Error"
+    }
+  },
+  "prompt_para_v0_frontend": {
+    "titulo": "Prompt para generar frontend en v0.dev",
+    "contenido": "Sistema de Gestion de Objetos Perdidos para una escuela. Frontend en React + Tailwind CSS + TypeScript. Diseno limpio, escolar, accesible y movil-first. La API backend ya existe en http://localhost:8080 (o http://10.9.120.5:8080 si se accede de forma remota) con estas rutas: GET /api/objetos (lista objetos disponibles, campos: id, titulo, descripcion_publica, lugar_hallazgo, bloque_clase, fecha_hallazgo, foto_url, estado, usuario_reporta_id; NO expone detalle_oculto), POST /api/objetos (publicar objeto, body: usuario_reporta_id, titulo, descripcion_publica, detalle_oculto, lugar_hallazgo, bloque_clase, fecha_hallazgo, foto_url; rate limit 5/min por IP), POST /api/reclamos (crear reclamo, body: objeto_id?, usuario_reclama_id, descripcion_prueba, lugar_perdida, fecha_perdida, foto_prueba_url?), PUT /api/reclamos/{id}/verificar (aprobar/rechazar, body: {aprobado: boolean}; solo moderador), GET /api/reclamos/{id}/chat (obtener mensajes, header: X-User-ID; solo si estado=aprobado y usuario participa), POST /api/reclamos/{id}/chat (enviar mensaje, header: X-User-ID, body: {contenido}), PUT /api/objetos/{id}/entregar (marcar devuelto, body: {entregado_a_id}). Pantallas requeridas: 1) Login / seleccion de usuario (usuarios semilla: Juan Perez id=1, Maria Gomez id=2, Preceptor Carlos id=3; guardar X-User-ID en localStorage o estado), 2) Muro de objetos encontrados (grid de tarjetas con foto, titulo, descripcion publica, lugar, clase, fecha, estado; boton Reclamar este objeto), 3) Formulario de publicar objeto (para quien encontro; campos todos obligatorios incluida detalle oculto), 4) Formulario de reclamo (describir prueba de propiedad que debe coincidir con detalle_oculto, lugar, fecha, foto opcional), 5) Chat de reclamo (solo visible si reclamo aprobado; lista de mensajes y input para enviar; validar que usuario sea reclamante o reportante), 6) Dashboard de moderador (rol=moderador; ver reclamos pendientes, botones aprobar/rechazar, ver objetos en_verificacion), 7) Historial / entregas (objetos marcados como devuelto con fecha y quien los recibio). Estados del objeto: disponible, en_verificacion, devuelto. Estados del reclamo: pendiente, aprobado, rechazado. Reglas de UI: detalle_oculto NUNCA se muestra en el muro publico; chat solo se habilita tras aprobacion; usar lucide-react para iconos; colores: azul escolar (#2563eb), verde para aprobado/entregado, rojo para rechazado, amarillo para pendiente; responsive, componentes reutilizables, manejo de estados con useState/useEffect o React Query; mostrar mensajes de error de la API (400, 403, 429, etc.). Genera el codigo completo de al menos las pantallas principales (Muro, Publicar, Reclamo, Chat, Login) con integracion real a los endpoints. Incluye comentarios indicando donde iria cada llamada a la API."
+  },
+  "comandos_para_correr_el_proyecto": {
+    "preparar_base_de_datos": [
+      "mysql -u root -p'Tecnica@UBA' -e \"CREATE DATABASE IF NOT EXISTS objetos_perdidos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\"",
+      "mysql -u root -p'Tecnica@UBA' objetos_perdidos < schema.sql"
+    ],
+    "instalar_dependencias": "go mod tidy",
+    "correr_servidor_local": "go run .   (o ./objetos-perdidos despues de compilar)",
+    "correr_servidor_con_bd_remota": "export DB_DSN='pamilu:pam123456@tcp(10.9.120.5:3306)/objetos_perdidos?parseTime=true' && go run .",
+    "ejecutar_pruebas": "go test -v -race ./...",
+    "compilar_binario": "go build -o objetos-perdidos .",
+    "url_servidor": "http://localhost:8080",
+    "variable_entorno_dsn": "export DB_DSN='usuario:password@tcp(127.0.0.1:3306)/objetos_perdidos?parseTime=true'"
+  },
+  "notas_defensa_oral": [
+    "Go es compilado a binario nativo, sin JVM, tipado estatico y con recolector de basura",
+    "No hay herencia de clases; se usa composicion e interfaces implicitas",
+    "Los errores se manejan como valores de retorno (if err != nil), no con excepciones",
+    "La visibilidad se define por mayuscula (exportado/publico) o minuscula (privado al paquete)",
+    "La concurrencia se basa en goroutines y channels; net/http lanza una goroutine por cada request",
+    "Cada request se maneja de forma isolada; el rate limiting usa sync.Mutex para proteger el mapa compartido",
+    "Las imagenes NO se guardan como BLOB en MariaDB; se guarda solo la ruta en disco/bucket",
+    "El detalle_oculto nunca se expone en consultas publicas del muro",
+    "El chat solo se habilita cuando reclamos.estado = 'aprobado'",
+    "El archivo .env contiene las credenciales de la BD remota (10.9.120.5, usuario pamilu)",
+    "config.go lee las variables de entorno y construye el DSN de conexion"
+  ]
+}
